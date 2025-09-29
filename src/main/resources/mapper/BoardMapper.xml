@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="it.exam.backoffice.board.mapper.BoardMapper">
+
+    <resultMap id="boardDetailMap" type="boardDetail">
+        <id property="brdId" column="brd_id"/>
+        <result property="title" column="title"/>
+        <result property="writer" column="writer"/>
+        <result property="contents" column="contents"/>
+        <result property="readCount" column="read_count"/>
+        <result property="createDate" column="create_date"/>
+        <result property="updateDate" column="update_date"/>
+        <collection property="files" ofType="boardFiles">
+            <id property="bfId" column="bf_id"/>
+            <result property="fileName" column="file_name"/>
+            <result property="storedName" column="stored_name"/>
+            <result property="filePath" column="file_path"/>
+        </collection>
+    </resultMap>
+
+    <!-- 총 게시글 수 -->
+    <select id="getBoardTotal" resultType="int"> 
+        select count(*) from tb_notice
+    </select>
+
+    <!-- 게시글 리스트 가져오기 -->
+    <select id="getBoardList" parameterType="searchDTO" resultType="boardResp">
+        select *
+        from(
+            select brd_id,
+                   title,
+                   writer,
+                   read_count,
+                   create_date,
+                   if(update_date is null, create_date, update_date) as modified_date
+            from tb_notice
+        ) b
+        order by ${orderStr}
+        limit #{offset}, #{count}
+    </select>
+
+    <!-- 게시글 상세 조회 -->
+    <select id="getBoard" parameterType="map" resultMap="boardDetailMap">
+        select n.brd_id,
+               n.title,
+               n.contents,
+               n.writer,
+               n.read_count,
+               n.create_date,
+               n.update_date,
+               f.bf_id,
+               f.file_name,
+               f.stored_name,
+               f.file_path
+          from tb_notice n
+          left join tb_notice_files f on n.brd_id = f.brd_id
+          where n.brd_id = #{brdId}
+    </select>
+
+    <!-- 게시글 파일 단건 조회 -->
+    <select id="getBoardFiles" parameterType="map" resultType="boardFiles">
+        select bf_id,
+               file_name,
+               stored_name,
+               file_path
+        from tb_notice_files
+        where bf_id = #{bfId}
+    </select>
+
+    <!-- 게시글 등록 -->
+    <insert id="insertBoard" parameterType="boardReq" useGeneratedKeys="true" keyProperty="brdId">
+        insert into tb_notice(title, contents, writer, create_date)
+        values(#{title}, #{contents}, #{writer}, now())
+    </insert>
+
+    <!-- 첨부파일 등록 -->
+    <insert id="insertBoardFiles" parameterType="boardFiles">
+        insert into tb_notice_files(brd_id, file_name, stored_name, file_path, create_date)
+        values(#{brdId}, #{fileName}, #{storedName}, #{filePath}, now())
+    </insert>
+
+    <!-- 조회수 업데이트 -->
+    <update id="updateReadCount" parameterType="map">
+        update tb_notice
+           set read_count = #{readCount}
+        where brd_id = #{brdId}
+    </update>
+
+    <!-- 게시글 수정 -->
+    <update id="updateBoard" parameterType="boardDetail">
+        update tb_notice
+           <set>
+               <if test="title != null and title != ''">
+                   title = #{title},
+               </if>
+               <if test="contents != null and contents != ''">
+                   contents = #{contents},
+               </if>
+               update_date = now()
+           </set>
+         where brd_id = #{brdId}
+    </update>
+
+    <!-- 게시글 삭제 -->
+    <delete id="deleteBoard" parameterType="map">
+        delete from tb_notice where brd_id = #{brdId}
+    </delete>
+
+    <!-- 파일 삭제 -->
+    <delete id="deleteBoardFile" parameterType="map">
+        delete from tb_notice_files where bf_id = #{bfId}
+    </delete>
+
+    <!-- 게시글 파일 전체 삭제 -->
+    <delete id="deleteAllBoardFiles" parameterType="map">
+        delete from tb_notice_files where brd_id = #{brdId}
+    </delete>
+
+</mapper>

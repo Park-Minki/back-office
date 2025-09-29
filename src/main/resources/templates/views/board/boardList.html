@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org"
+      xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/main_layout}">
+
+<th:block layout:fragment="css">
+    <style>
+        .contents{
+            margin: 0 auto;
+            margin-top: 10vh;
+            width : 100%;
+            height: 100vh;
+        }
+        .dataTables{
+            table-layout: fixed;
+        }
+    </style>
+</th:block>
+<div layout:fragment="content">
+    <main class="container">
+        <section class="contents">
+            <header class="text-center">
+                 <h2>게시판 리스트</h2>
+            </header>
+            <section class="sch-button" style="text-align: right; margin-bottom: 1rem;">
+                <button type="button" class="btn btn-success" onclick="writeBoard();">글등록</button>
+            </section>
+            <section class="table-list">
+                <table id="boardTable">
+                    <thead>
+                        <tr>
+                            <th scope="col">글 번호</th>
+                            <th scope="col">제목</th>
+                            <th scope="col">작성자</th>
+                            <th scope="col">조회수</th>
+                            <th scope="col">등록일</th>
+                            <th scope="col">수정일</th>
+                        </tr>
+                    </thead>
+                </table>
+            </section>
+        </section>
+    </main>
+    <script>
+        let dataTable ;
+        let dataColumns = [
+            {data : 'brdId'},
+            {data : 'title'},
+            {data : 'writer'},
+            {data : 'readCount'},
+            {data : 'createDate'},
+            {data : 'modifiedDate'}
+        ]
+
+        function drawData() {
+            table = $('#boardTable').DataTable({
+                "order" :[
+                    [0, 'desc']
+                ],
+                ajax : {
+                    url : '/api/v1/board/data',
+                    type : 'get',
+                    data : function(d, settings) {
+
+                        let api = new $.fn.dataTable.Api(settings);
+                        d.page = api.page.info().page;
+                        d.size = api.page.info().length;
+                        
+                        let  sidx = [];
+                        let  sords = [];
+
+                        for(let i = 0; i < api.order().length ; i++) {
+                            sidx.push( dataColumns[Number(api.order()[i][0])].data );
+                            sords.push(api.order()[i][1]);
+                        }
+
+                        d.sidx = sidx.join(',');
+                        d.sord = sords.join(',');
+
+                    },
+                    
+                    dataFilter : function(data) {
+                        console.log(data);
+                        let jsonData = $.parseJSON(data);
+                        
+                        const dataObj = {};
+                       
+                        dataObj.recordsTotal = jsonData.total;
+                        dataObj.recordsFiltered = jsonData.total;
+                        dataObj.data = jsonData.content;
+                        
+                       
+                        return JSON.stringify(dataObj);
+                    }
+                },
+
+                fixedHeader :true ,
+                deferRender : true,
+                scrollY : 542,
+                scrollX : true,
+                scrollCollapse  : true,
+                scroller : true,
+                searching : false,
+                ordering: true,
+                info : true,
+                paging : true,
+                processing: true,
+                serverSide : true,
+                pagingType :'full_numbers',
+                lengthMenu : [10, 30, 50],
+                displayLength : 10,
+                columnDefs :[
+                    {target:0, width: '10%'},
+                    {target:[1], 
+                         width: '30%',
+                        render : function(data, type, row, meta) {
+                            return `<a href='/board/${row.brdId}'>${data}</a>`;
+                        }
+                    },
+                    {target:[2], width: '10%'},
+                    {target:[3], width: '10%'},
+                    {target:[4], width: '20%'},
+                    {target:[5], width: '20%'}
+                ],
+                columns: dataColumns
+            });
+
+        }
+
+        const writeBoard = () =>{
+            location.href = '/board/add/form';
+        }
+
+        $(document).ready(function() {
+            drawData();
+        })
+    </script>
+</div>
+</html>
